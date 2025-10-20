@@ -73,7 +73,7 @@ class FakeQueryCondition:
         elif self.type == QueryType.FILTER:
             return self._evaluate_for_compound_query_type(document)
         else:
-            raise NotImplementedError('Fake query evaluation not implemented for query type: %s' % self.type)
+            raise NotImplementedError(self.type % 'Fake query evaluation not implemented for query type: %s')
 
     def _evaluate_for_match_query_type(self, document):
         return self._evaluate_for_field(document, True)
