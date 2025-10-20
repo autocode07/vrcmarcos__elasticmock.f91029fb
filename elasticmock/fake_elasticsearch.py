@@ -160,78 +160,13 @@ class FakeQueryCondition:
 class FakeElasticsearch(Elasticsearch):
     __documents_dict = None
 
-    def __init__(self, hosts=None, transport_class=None, **kwargs):
-        self.__documents_dict = {}
-        self.__scrolls = {}
 
-    @property
-    def indices(self):
-        return FakeIndicesClient(self)
-
-    @property
-    def cluster(self):
-        return FakeClusterClient(self)
-
-    @query_params()
-    def ping(self, params=None, headers=None):
-        return True
-
-    @query_params()
-    def info(self, params=None, headers=None):
-        return {
-            'status': 200,
-            'cluster_name': 'elasticmock',
-            'version':
-                {
-                    'lucene_version': '4.10.4',
-                    'build_hash': '00f95f4ffca6de89d68b7ccaf80d148f1f70e4d4',
-                    'number': '1.7.5',
-                    'build_timestamp': '2016-02-02T09:55:30Z',
-                    'build_snapshot': False
-                },
-            'name': 'Nightwatch',
-            'tagline': 'You Know, for Search'
-        }
-
-    @query_params('consistency',
-                  'op_type',
-                  'parent',
-                  'refresh',
-                  'replication',
-                  'routing',
-                  'timeout',
-                  'timestamp',
-                  'ttl',
-                  'version',
+    @query_params('_source', '_source_exclude', '_source_include', 'parent',
+                  'preference', 'realtime', 'refresh', 'routing', 'version',
                   'version_type')
-    def index(self, index, body, doc_type='_doc', id=None, params=None, headers=None):
-        if index not in self.__documents_dict:
-            self.__documents_dict[index] = list()
-        
-        version = 1
-
-        if id is None:
-            id = get_random_id()
-        elif self.exists(index, doc_type, id, params=params):
-            doc = self.get(index, id, doc_type, params=params)
-            version = doc['_version'] + 1
-            self.delete(index, doc_type, id)
-
-        self.__documents_dict[index].append({
-            '_type': doc_type,
-            '_id': id,
-            '_source': body,
-            '_index': index,
-            '_version': version
-        })
-
-        return {
-            '_type': doc_type,
-            '_id': id,
-            'created': True,
-            '_version': version,
-            '_index': index
-        }
+    def get_source(self, index, doc_type, id, params=None, headers=None):
+        document = self.get(index=index, doc_type=doc_type, id=id, params=params)
+        return document.get('_source')
 
     @query_params('consistency', 'op_type', 'parent', 'refresh', 'replication',
                   'routing', 'timeout', 'timestamp', 'ttl', 'version', 'version_type')
@@ -274,16 +209,6 @@ class FakeElasticsearch(Elasticsearch):
             'items': items
         }
 
-    @query_params('parent', 'preference', 'realtime', 'refresh', 'routing')
-    def exists(self, index, doc_type, id, params=None, headers=None):
-        result = False
-        if index in self.__documents_dict:
-            for document in self.__documents_dict[index]:
-                if document.get('_id') == id and document.get('_type') == doc_type:
-                    result = True
-                    break
-        return result
-
     @query_params('_source', '_source_exclude', '_source_include', 'fields',
                   'parent', 'preference', 'realtime', 'refresh', 'routing', 'version',
                   'version_type')
@@ -316,13 +241,88 @@ class FakeElasticsearch(Elasticsearch):
             }
             raise NotFoundError(404, json.dumps(error_data))
 
+    @query_params('parent', 'preference', 'realtime', 'refresh', 'routing')
+    def exists(self, index, doc_type, id, params=None, headers=None):
+        result = False
+        if index in self.__documents_dict:
+            for document in self.__documents_dict[index]:
+                if document.get('_id') == id and document.get('_type') == doc_type:
+                    result = True
+                    break
+        return result
 
-    @query_params('_source', '_source_exclude', '_source_include', 'parent',
-                  'preference', 'realtime', 'refresh', 'routing', 'version',
-                  'version_type')
-    def get_source(self, index, doc_type, id, params=None, headers=None):
-        document = self.get(index=index, doc_type=doc_type, id=id, params=params)
-        return document.get('_source')
+    def _normalize_index_to_list(self, index):
+        # Ensure to have a list of index
+        if index is None:
+            searchable_indexes = self.__documents_dict.keys()
+        elif isinstance(index, str) or isinstance(index, unicode):
+            searchable_indexes = [index]
+        elif isinstance(index, list):
+            searchable_indexes = index
+        else:
+            # Is it the correct exception to use ?
+            raise ValueError("Invalid param 'index'")
+
+        # Check index(es) exists
+        for searchable_index in searchable_indexes:
+            if searchable_index not in self.__documents_dict:
+                raise NotFoundError(404, 'IndexMissingException[[{0}] missing]'.format(searchable_index))
+
+        return searchable_indexes
+
+    def __init__(self, hosts=None, transport_class=None, **kwargs):
+        self.__documents_dict = {}
+        self.__scrolls = {}
+
+    @query_params('allow_no_indices', 'expand_wildcards', 'ignore_unavailable',
+                  'preference', 'routing')
+    def suggest(self, body, index=None, params=None, headers=None):
+        if index is not None and index not in self.__documents_dict:
+            raise NotFoundError(404, 'IndexMissingException[[{0}] missing]'.format(index))
+
+        result_dict = {}
+        for key, value in body.items():
+            text = value.get('text')
+            suggestion = int(text) + 1 if isinstance(text, int) else '{0}_suggestion'.format(text)
+            result_dict[key] = [
+                {
+                    'text': text,
+                    'length': 1,
+                    'options': [
+                        {
+                            'text': suggestion,
+                            'freq': 1,
+                            'score': 1.0
+                        }
+                    ],
+                    'offset': 0
+                }
+            ]
+        return result_dict
+
+    @query_params()
+    def info(self, params=None, headers=None):
+        return {
+            'status': 200,
+            'cluster_name': 'elasticmock',
+            'version':
+                {
+                    'lucene_version': '4.10.4',
+                    'build_hash': '00f95f4ffca6de89d68b7ccaf80d148f1f70e4d4',
+                    'number': '1.7.5',
+                    'build_timestamp': '2016-02-02T09:55:30Z',
+                    'build_snapshot': False
+                },
+            'name': 'Nightwatch',
+            'tagline': 'You Know, for Search'
+        }
+
+    def _get_fake_query_condition(self, query_type_str, condition):
+        return FakeQueryCondition(QueryType.get_query_type(query_type_str), condition)
+
+    @property
+    def indices(self):
+        return FakeIndicesClient(self)
 
     @query_params('_source', '_source_exclude', '_source_include',
                   'allow_no_indices', 'analyze_wildcard', 'analyzer', 'default_operator',
@@ -352,8 +352,93 @@ class FakeElasticsearch(Elasticsearch):
 
         return result
 
-    def _get_fake_query_condition(self, query_type_str, condition):
-        return FakeQueryCondition(QueryType.get_query_type(query_type_str), condition)
+    @query_params('scroll')
+    def scroll(self, scroll_id, params=None, headers=None):
+        scroll = self.__scrolls.pop(scroll_id)
+        result = self.search(
+            index=scroll.get('index'),
+            doc_type=scroll.get('doc_type'),
+            body=scroll.get('body'),
+            params=scroll.get('params')
+        )
+        return result
+    
+    @query_params('consistency', 'parent', 'refresh', 'replication', 'routing',
+                  'timeout', 'version', 'version_type')
+    def delete(self, index, doc_type, id, params=None, headers=None):
+
+        found = False
+        ignore = extract_ignore_as_iterable(params)
+
+        if index in self.__documents_dict:
+            for document in self.__documents_dict[index]:
+                if document.get('_type') == doc_type and document.get('_id') == id:
+                    found = True
+                    self.__documents_dict[index].remove(document)
+                    break
+
+        result_dict = {
+            'found': found,
+            '_index': index,
+            '_type': doc_type,
+            '_id': id,
+            '_version': 1,
+        }
+
+        if found:
+            return result_dict
+        elif params and 404 in ignore:
+            return {'found': False}
+        else:
+            raise NotFoundError(404, json.dumps(result_dict))
+
+    @property
+    def cluster(self):
+        return FakeClusterClient(self)
+
+    @query_params()
+    def ping(self, params=None, headers=None):
+        return True
+
+    @query_params('consistency',
+                  'op_type',
+                  'parent',
+                  'refresh',
+                  'replication',
+                  'routing',
+                  'timeout',
+                  'timestamp',
+                  'ttl',
+                  'version',
+                  'version_type')
+    def index(self, index, body, doc_type='_doc', id=None, params=None, headers=None):
+        if index not in self.__documents_dict:
+            self.__documents_dict[index] = list()
+        
+        version = 1
+
+        if id is None:
+            id = get_random_id()
+        elif self.exists(index, doc_type, id, params=params):
+            doc = self.get(index, id, doc_type, params=params)
+            version = doc['_version'] + 1
+            self.delete(index, doc_type, id)
+
+        self.__documents_dict[index].append({
+            '_type': doc_type,
+            '_id': id,
+            '_source': body,
+            '_index': index,
+            '_version': version
+        })
+
+        return {
+            '_type': doc_type,
+            '_id': id,
+            'created': True,
+            '_version': version,
+            '_index': index
+        }
 
     @query_params('_source', '_source_exclude', '_source_include',
                   'allow_no_indices', 'analyze_wildcard', 'analyzer', 'default_operator',
@@ -437,88 +522,3 @@ class FakeElasticsearch(Elasticsearch):
         result['hits']['hits'] = hits
         
         return result
-
-    @query_params('scroll')
-    def scroll(self, scroll_id, params=None, headers=None):
-        scroll = self.__scrolls.pop(scroll_id)
-        result = self.search(
-            index=scroll.get('index'),
-            doc_type=scroll.get('doc_type'),
-            body=scroll.get('body'),
-            params=scroll.get('params')
-        )
-        return result
-    
-    @query_params('consistency', 'parent', 'refresh', 'replication', 'routing',
-                  'timeout', 'version', 'version_type')
-    def delete(self, index, doc_type, id, params=None, headers=None):
-
-        found = False
-        ignore = extract_ignore_as_iterable(params)
-
-        if index in self.__documents_dict:
-            for document in self.__documents_dict[index]:
-                if document.get('_type') == doc_type and document.get('_id') == id:
-                    found = True
-                    self.__documents_dict[index].remove(document)
-                    break
-
-        result_dict = {
-            'found': found,
-            '_index': index,
-            '_type': doc_type,
-            '_id': id,
-            '_version': 1,
-        }
-
-        if found:
-            return result_dict
-        elif params and 404 in ignore:
-            return {'found': False}
-        else:
-            raise NotFoundError(404, json.dumps(result_dict))
-
-    @query_params('allow_no_indices', 'expand_wildcards', 'ignore_unavailable',
-                  'preference', 'routing')
-    def suggest(self, body, index=None, params=None, headers=None):
-        if index is not None and index not in self.__documents_dict:
-            raise NotFoundError(404, 'IndexMissingException[[{0}] missing]'.format(index))
-
-        result_dict = {}
-        for key, value in body.items():
-            text = value.get('text')
-            suggestion = int(text) + 1 if isinstance(text, int) else '{0}_suggestion'.format(text)
-            result_dict[key] = [
-                {
-                    'text': text,
-                    'length': 1,
-                    'options': [
-                        {
-                            'text': suggestion,
-                            'freq': 1,
-                            'score': 1.0
-                        }
-                    ],
-                    'offset': 0
-                }
-            ]
-        return result_dict
-
-    def _normalize_index_to_list(self, index):
-        # Ensure to have a list of index
-        if index is None:
-            searchable_indexes = self.__documents_dict.keys()
-        elif isinstance(index, str) or isinstance(index, unicode):
-            searchable_indexes = [index]
-        elif isinstance(index, list):
-            searchable_indexes = index
-        else:
-            # Is it the correct exception to use ?
-            raise ValueError("Invalid param 'index'")
-
-        # Check index(es) exists
-        for searchable_index in searchable_indexes:
-            if searchable_index not in self.__documents_dict:
-                raise NotFoundError(404, 'IndexMissingException[[{0}] missing]'.format(searchable_index))
-
-        return searchable_indexes
