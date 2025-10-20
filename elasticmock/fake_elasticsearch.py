@@ -178,19 +178,23 @@ class FakeElasticsearch(Elasticsearch):
 
     @query_params()
     def info(self, params=None, headers=None):
+        """TODO: Implement this function"""
         return {
-            'status': 200,
-            'cluster_name': 'elasticmock',
-            'version':
-                {
-                    'lucene_version': '4.10.4',
-                    'build_hash': '00f95f4ffca6de89d68b7ccaf80d148f1f70e4d4',
-                    'number': '1.7.5',
-                    'build_timestamp': '2016-02-02T09:55:30Z',
-                    'build_snapshot': False
-                },
-            'name': 'Nightwatch',
-            'tagline': 'You Know, for Search'
+            "name": "elasticmock",
+            "cluster_name": "elasticmock",
+            "cluster_uuid": "elasticmock_uuid",
+            "version": {
+                "number": "7.10.0",
+                "build_flavor": "default",
+                "build_type": "tar",
+                "build_hash": "51e9d6f22758d0374a0f3f5c6e8f3a7997850f96",
+                "build_date": "2020-11-09T21:30:33.964949Z",
+                "build_snapshot": False,
+                "lucene_version": "8.7.0",
+                "minimum_wire_compatibility_version": "6.8.0",
+                "minimum_index_compatibility_version": "6.0.0-beta1"
+            },
+            "tagline": "You Know, for Search"
         }
 
     @query_params('consistency',
