@@ -134,6 +134,15 @@ class FakeQueryCondition:
             doc_val = doc_source[field]
 
         if isinstance(doc_val, list):
+            doc_val = doc_val if isinstance(doc_val, (int, float, complex)) \
+                else str(doc_val)
+            if ignore_case and isinstance(doc_val, str):
+                doc_val = doc_val.lower()
+            if isinstance(doc_val, str) and value in doc_val:
+                return True
+            if value == doc_val:
+                return True
+        else:
             for val in doc_val:
                 val = val if isinstance(val, (int, float, complex)) \
                     else str(val)
@@ -143,15 +152,6 @@ class FakeQueryCondition:
                     return True
                 if value == val:
                     return True
-        else:
-            doc_val = doc_val if isinstance(doc_val, (int, float, complex)) \
-                else str(doc_val)
-            if ignore_case and isinstance(doc_val, str):
-                doc_val = doc_val.lower()
-            if isinstance(doc_val, str) and value in doc_val:
-                return True
-            if value == doc_val:
-                return True
 
         return False
 
