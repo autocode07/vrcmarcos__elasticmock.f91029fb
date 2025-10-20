@@ -373,20 +373,22 @@ class FakeElasticsearch(Elasticsearch):
             query = body['query']
             for query_type_str, condition in query.items():
                 conditions.append(self._get_fake_query_condition(query_type_str, condition))
+    
         for searchable_index in searchable_indexes:
-            for document in self.__documents_dict[searchable_index]:
-                if doc_type:
-                    if isinstance(doc_type, list) and document.get('_type') not in doc_type:
-                        continue
-                    if isinstance(doc_type, str) and document.get('_type') != doc_type:
-                        continue
-                if conditions:
-                    for condition in conditions:
-                        if condition.evaluate(document):
-                            matches.append(document)
-                            break
-                else:
-                    matches.append(document)
+            if searchable_index in self.__documents_dict:
+                for document in self.__documents_dict[searchable_index]:
+                    if doc_type:
+                        if isinstance(doc_type, list) and document.get('_type') not in doc_type:
+                            continue
+                        if isinstance(doc_type, str) and document.get('_type') != doc_type:
+                            continue
+                    if conditions:
+                        for condition in conditions:
+                            if condition.evaluate(document):
+                                matches.append(document)
+                                break
+                    else:
+                        matches.append(document)
 
         result = {
             'hits': {
@@ -404,9 +406,15 @@ class FakeElasticsearch(Elasticsearch):
         }
 
         hits = []
-        for match in matches:
-            match['_score'] = 1.0
-            hits.append(match)
+        start = int(params.get('from', 0)) if params else 0
+        size = int(params.get('size', 10)) if params else 10
+    
+        for match in matches[start:start + size]:
+            match_copy = match.copy()
+            match_copy['_score'] = 1.0
+            hits.append(match_copy)
+
+        result['hits']['hits'] = hits
 
         # build aggregations
         if body is not None and 'aggs' in body:
@@ -422,20 +430,16 @@ class FakeElasticsearch(Elasticsearch):
             if aggregations:
                 result['aggregations'] = aggregations
 
-        if 'scroll' in params:
+        if params and 'scroll' in params:
             result['_scroll_id'] = str(get_random_scroll_id())
-            params['size'] = int(params.get('size') if 'size' in params else 10)
-            params['from'] = int(params.get('from') + params.get('size') if 'from' in params else 0)
-            self.__scrolls[result.get('_scroll_id')] = {
+            scroll_params = {
                 'index': index,
                 'doc_type': doc_type,
                 'body': body,
                 'params': params
             }
-            hits = hits[params.get('from'):params.get('from') + params.get('size')]
-        
-        result['hits']['hits'] = hits
-        
+            self.__scrolls[result.get('_scroll_id')] = scroll_params
+
         return result
 
     @query_params('scroll')
