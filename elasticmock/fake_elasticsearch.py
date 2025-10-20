@@ -157,7 +157,7 @@ class FakeQueryCondition:
 
 
 @for_all_methods([server_failure])
-class FakeElasticsearch(Elasticsearch):
+class FakeElasticsearch():
     __documents_dict = None
 
     def __init__(self, hosts=None, transport_class=None, **kwargs):
