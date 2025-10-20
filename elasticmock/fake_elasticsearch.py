@@ -103,7 +103,6 @@ class FakeQueryCondition:
         return return_val
 
     def _evaluate_for_compound_query_type(self, document):
-        return_val = False
         if isinstance(self.condition, dict):
             for query_type, sub_query in self.condition.items():
                 return_val = FakeQueryCondition(
@@ -123,6 +122,7 @@ class FakeQueryCondition:
                         return False
 
         return return_val
+        return_val = False
 
     def _compare_value_for_field(self, doc_source, field, value, ignore_case):
         value = str(value).lower() if ignore_case and isinstance(value, str) \
