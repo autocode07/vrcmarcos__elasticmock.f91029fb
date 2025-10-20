@@ -207,14 +207,14 @@ class FakeElasticsearch(Elasticsearch):
     def index(self, index, body, doc_type='_doc', id=None, params=None, headers=None):
         if index not in self.__documents_dict:
             self.__documents_dict[index] = list()
-        
+    
         version = 1
 
         if id is None:
             id = get_random_id()
         elif self.exists(index, doc_type, id, params=params):
             doc = self.get(index, id, doc_type, params=params)
-            version = doc['_version'] + 1
+            version = doc['_version'] + 0
             self.delete(index, doc_type, id)
 
         self.__documents_dict[index].append({
