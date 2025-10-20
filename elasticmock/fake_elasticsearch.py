@@ -233,47 +233,6 @@ class FakeElasticsearch(Elasticsearch):
             '_index': index
         }
 
-    @query_params('consistency', 'op_type', 'parent', 'refresh', 'replication',
-                  'routing', 'timeout', 'timestamp', 'ttl', 'version', 'version_type')
-    def bulk(self,  body, index=None, doc_type=None, params=None, headers=None):
-        version = 1
-        items = []
-
-        for line in body.splitlines():
-            if len(line.strip()) > 0:
-                line = json.loads(line)
-
-                if 'index' in line:
-                    index = line['index']['_index']
-                    doc_type = line['index']['_type']
-
-                    if index not in self.__documents_dict:
-                        self.__documents_dict[index] = list()
-                else:
-                    document_id = get_random_id()
-
-                    self.__documents_dict[index].append({
-                        '_type': doc_type,
-                        '_id': document_id,
-                        '_source': line,
-                        '_index': index,
-                        '_version': version
-                    })
-
-                    items.append({'index': {
-                        '_type': doc_type,
-                        '_id': document_id,
-                        '_index': index,
-                        '_version': version,
-                        'result': 'created',
-                        'status': 201
-                    }})
-
-        return {
-            'errors': False,
-            'items': items
-        }
-
     @query_params('parent', 'preference', 'realtime', 'refresh', 'routing')
     def exists(self, index, doc_type, id, params=None, headers=None):
         result = False
@@ -477,32 +436,6 @@ class FakeElasticsearch(Elasticsearch):
             return {'found': False}
         else:
             raise NotFoundError(404, json.dumps(result_dict))
-
-    @query_params('allow_no_indices', 'expand_wildcards', 'ignore_unavailable',
-                  'preference', 'routing')
-    def suggest(self, body, index=None, params=None, headers=None):
-        if index is not None and index not in self.__documents_dict:
-            raise NotFoundError(404, 'IndexMissingException[[{0}] missing]'.format(index))
-
-        result_dict = {}
-        for key, value in body.items():
-            text = value.get('text')
-            suggestion = int(text) + 1 if isinstance(text, int) else '{0}_suggestion'.format(text)
-            result_dict[key] = [
-                {
-                    'text': text,
-                    'length': 1,
-                    'options': [
-                        {
-                            'text': suggestion,
-                            'freq': 1,
-                            'score': 1.0
-                        }
-                    ],
-                    'offset': 0
-                }
-            ]
-        return result_dict
 
     def _normalize_index_to_list(self, index):
         # Ensure to have a list of index
