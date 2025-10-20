@@ -485,23 +485,6 @@ class FakeElasticsearch(Elasticsearch):
             raise NotFoundError(404, 'IndexMissingException[[{0}] missing]'.format(index))
 
         result_dict = {}
-        for key, value in body.items():
-            text = value.get('text')
-            suggestion = int(text) + 1 if isinstance(text, int) else '{0}_suggestion'.format(text)
-            result_dict[key] = [
-                {
-                    'text': text,
-                    'length': 1,
-                    'options': [
-                        {
-                            'text': suggestion,
-                            'freq': 1,
-                            'score': 1.0
-                        }
-                    ],
-                    'offset': 0
-                }
-            ]
         return result_dict
 
     def _normalize_index_to_list(self, index):
