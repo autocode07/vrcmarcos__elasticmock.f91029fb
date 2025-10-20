@@ -103,26 +103,59 @@ class FakeQueryCondition:
         return return_val
 
     def _evaluate_for_compound_query_type(self, document):
-        return_val = False
-        if isinstance(self.condition, dict):
-            for query_type, sub_query in self.condition.items():
-                return_val = FakeQueryCondition(
-                    QueryType.get_query_type(query_type),
-                    sub_query
-                ).evaluate(document)
-                if not return_val:
-                    return False
-        elif isinstance(self.condition, list):
-            for sub_condition in self.condition:
-                for sub_condition_key in sub_condition:
-                    return_val = FakeQueryCondition(
-                        QueryType.get_query_type(sub_condition_key),
-                        sub_condition[sub_condition_key]
-                    ).evaluate(document)
-                    if not return_val:
-                        return False
-
-        return return_val
+        """TODO: Implement this function"""
+        if self.type == QueryType.BOOL:
+            must_results = []
+            should_results = []
+            must_not_results = []
+            filter_results = []
+        
+            # Handle each boolean clause
+            for clause_type, clause_conditions in self.condition.items():
+                if clause_type == 'must':
+                    for sub_condition in clause_conditions:
+                        for sub_query_type, sub_query_condition in sub_condition.items():
+                            fake_condition = FakeQueryCondition(QueryType.get_query_type(sub_query_type), sub_query_condition)
+                            must_results.append(fake_condition.evaluate(document))
+            
+                elif clause_type == 'should':
+                    for sub_condition in clause_conditions:
+                        for sub_query_type, sub_query_condition in sub_condition.items():
+                            fake_condition = FakeQueryCondition(QueryType.get_query_type(sub_query_type), sub_query_condition)
+                            should_results.append(fake_condition.evaluate(document))
+            
+                elif clause_type == 'must_not':
+                    for sub_condition in clause_conditions:
+                        for sub_query_type, sub_query_condition in sub_condition.items():
+                            fake_condition = FakeQueryCondition(QueryType.get_query_type(sub_query_type), sub_query_condition)
+                            must_not_results.append(fake_condition.evaluate(document))
+            
+                elif clause_type == 'filter':
+                    for sub_condition in clause_conditions:
+                        for sub_query_type, sub_query_condition in sub_condition.items():
+                            fake_condition = FakeQueryCondition(QueryType.get_query_type(sub_query_type), sub_query_condition)
+                            filter_results.append(fake_condition.evaluate(document))
+        
+            # Apply boolean logic
+            # All must conditions must be true
+            if must_results and not all(must_results):
+                return False
+        
+            # All filter conditions must be true
+            if filter_results and not all(filter_results):
+                return False
+        
+            # None of the must_not conditions should be true
+            if must_not_results and any(must_not_results):
+                return False
+        
+            # At least one should condition must be true (if should conditions exist)
+            if should_results and not any(should_results):
+                return False
+        
+            return True
+    
+        return False
 
     def _compare_value_for_field(self, doc_source, field, value, ignore_case):
         value = str(value).lower() if ignore_case and isinstance(value, str) \
