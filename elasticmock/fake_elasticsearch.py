@@ -112,15 +112,6 @@ class FakeQueryCondition:
                 ).evaluate(document)
                 if not return_val:
                     return False
-        elif isinstance(self.condition, list):
-            for sub_condition in self.condition:
-                for sub_condition_key in sub_condition:
-                    return_val = FakeQueryCondition(
-                        QueryType.get_query_type(sub_condition_key),
-                        sub_condition[sub_condition_key]
-                    ).evaluate(document)
-                    if not return_val:
-                        return False
 
         return return_val
 
