@@ -125,35 +125,24 @@ class FakeQueryCondition:
         return return_val
 
     def _compare_value_for_field(self, doc_source, field, value, ignore_case):
-        value = str(value).lower() if ignore_case and isinstance(value, str) \
-            else value
-        doc_val = None
-        if hasattr(doc_source, field):
-            doc_val = getattr(doc_source, field)
-        elif field in doc_source:
-            doc_val = doc_source[field]
-
-        if isinstance(doc_val, list):
-            for val in doc_val:
-                val = val if isinstance(val, (int, float, complex)) \
-                    else str(val)
-                if ignore_case and isinstance(val, str):
-                    val = val.lower()
-                if isinstance(val, str) and value in val:
-                    return True
-                if value == val:
-                    return True
+        """TODO: Implement this function"""
+        # Handle nested field access with dot notation
+        field_parts = field.split('.')
+        current_value = doc_source
+    
+        # Traverse the nested structure
+        for part in field_parts:
+            if isinstance(current_value, dict) and part in current_value:
+                current_value = current_value[part]
+            else:
+                # Field doesn't exist in document
+                return False
+    
+        # Compare values
+        if ignore_case and isinstance(current_value, (str, unicode)) and isinstance(value, (str, unicode)):
+            return current_value.lower() == value.lower()
         else:
-            doc_val = doc_val if isinstance(doc_val, (int, float, complex)) \
-                else str(doc_val)
-            if ignore_case and isinstance(doc_val, str):
-                doc_val = doc_val.lower()
-            if isinstance(doc_val, str) and value in doc_val:
-                return True
-            if value == doc_val:
-                return True
-
-        return False
+            return current_value == value
 
 
 @for_all_methods([server_failure])
